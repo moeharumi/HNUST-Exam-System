@@ -97,7 +97,7 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event) -> None:
         """关闭窗口时确认（考试进行中）."""
         exam_page = self.exam_page
-        if exam_page.timer_running and not exam_page.exam_submitted:
+        if (exam_page.timer_running or exam_page.untimed_mode) and not exam_page.exam_submitted:
             reply = themed_question(
                 self, "确认退出",
                 "考试正在进行中，确定要退出吗？\n当前答案会保存为进行中记录。",
