@@ -24,6 +24,7 @@ from hnust_exam.models.exam import Exam
 from hnust_exam.utils.theme import Theme
 from hnust_exam.utils.ui_helpers import themed_warning, themed_critical
 from hnust_exam.views.animated_card_delegate import AnimatedCardDelegate
+from hnust_exam.views.widgets.toggle_switch import ToggleSwitch
 
 if TYPE_CHECKING:
     from hnust_exam.views.main_window import MainWindow
@@ -159,6 +160,17 @@ class SelectPage(QWidget):
         title.setStyleSheet("color: white; font-size: 16pt; font-weight: bold;")
         header_layout.addWidget(title)
         header_layout.addStretch()
+
+        untimed_label = QLabel("不限时答题")
+        untimed_label.setStyleSheet("color: rgba(255, 255, 255, 0.92); font-size: 10pt;")
+        untimed_label.setToolTip("开启后不设考试倒计时，也不会自动交卷；答完请手动点「交卷」")
+        self.untimed_switch = ToggleSwitch()
+        self.untimed_switch.setAccessibleName("不限时答题")
+        self.untimed_switch.setToolTip("开启后不设考试倒计时，也不会自动交卷；答完请手动点「交卷」")
+        header_layout.addWidget(untimed_label)
+        header_layout.addSpacing(4)
+        header_layout.addWidget(self.untimed_switch)
+        header_layout.addSpacing(16)
 
         settings_btn = QPushButton("⚙ 设置")
         settings_btn.setStyleSheet(
@@ -376,7 +388,9 @@ class SelectPage(QWidget):
             themed_critical(self, "错误", error)
             return
 
-        self.main_window.exam_page.setup_exam(exam, file_path)
+        self.main_window.exam_page.setup_exam(
+            exam, file_path, untimed=self.untimed_switch.isChecked()
+        )
         self.main_window.show_exam()
 
     def _on_settings(self) -> None:

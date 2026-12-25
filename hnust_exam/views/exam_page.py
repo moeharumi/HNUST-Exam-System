@@ -42,6 +42,7 @@ class ExamPage(QWidget):
         self.exam_file_path: str = ""
         self.remaining_time: int = EXAM_TIME_SECONDS
         self.timer_running: bool = False
+        self.untimed_mode: bool = False
         self.exam_submitted: bool = False
         self._submit_in_progress: bool = False
         self.show_answer_immediately: bool = False
@@ -212,10 +213,14 @@ class ExamPage(QWidget):
         else:
             self.progress_label.setStyleSheet(f"color: {c['MUTED']}; font-size: 9pt; padding: 2px 10px;")
 
-    def setup_exam(self, exam: Exam, file_path: str) -> None:
-        """设置考试数据并初始化."""
+    def setup_exam(self, exam: Exam, file_path: str, untimed: bool = False) -> None:
+        """设置考试数据并初始化.
+
+        untimed=True 时不启动倒计时，也不自动交卷（由选卷页「不限时答题」开关传入）。
+        """
         self.exam = exam
         self.exam_file_path = file_path
+        self.untimed_mode = bool(untimed)
         self.remaining_time = EXAM_TIME_SECONDS
         self.exam_submitted = False
         self._submit_in_progress = False
@@ -263,14 +268,18 @@ class ExamPage(QWidget):
         self._update_progress()
         self._update_time_display()
 
-        # 启动计时器
+        # 启动计时器（不限时模式不启动）
         self.remaining_time = EXAM_TIME_SECONDS
-        self.timer_running = True
-        self._timer.start(1000)
+        if self.untimed_mode:
+            self.timer_running = False
+            self._timer.stop()
+        else:
+            self.timer_running = True
+            self._timer.start(1000)
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
-        if self.exam and not self.exam_submitted:
+        if self.exam and not self.exam_submitted and not self.untimed_mode:
             self.timer_running = True
             if not self._timer.isActive():
                 self._timer.start(1000)
@@ -339,7 +348,7 @@ class ExamPage(QWidget):
     # ── 计时器 ────────────────────────────────────────────────
 
     def _tick(self) -> None:
-        if not self.timer_running or self.exam_submitted or self._submit_in_progress:
+        if self.untimed_mode or not self.timer_running or self.exam_submitted or self._submit_in_progress:
             return
         self.remaining_time -= 1
         if self.remaining_time <= 0:
@@ -349,6 +358,13 @@ class ExamPage(QWidget):
         self._update_time_display()
 
     def _update_time_display(self) -> None:
+        if self.untimed_mode:
+            c = Theme.get_current_colors()
+            self.time_label.setText("不限时")
+            self.time_label.setStyleSheet(
+                f"color: {c['SUCCESS']}; font-size: 14pt; font-weight: bold; padding: 0 20px;"
+            )
+            return
         h = self.remaining_time // 3600
         m = (self.remaining_time % 3600) // 60
         s = self.remaining_time % 60
@@ -574,7 +590,7 @@ class ExamPage(QWidget):
         self._submit_in_progress = False
         if dlg.check_marked_index is not None:
             self.jump_to(dlg.check_marked_index)
-        if not self.exam_submitted and self.remaining_time > 0:
+        if not self.exam_submitted and not self.untimed_mode and self.remaining_time > 0:
             self.timer_running = True
             self._timer.start(1000)
 
